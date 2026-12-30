@@ -1,0 +1,77 @@
+name: macOS and Android previews
+
+on:
+  push:
+    branches: [build/macos-android]
+
+permissions:
+  contents: read
+
+env:
+  PUB_HOSTED_URL: https://pub.dev
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.targets.outputs.version }}
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: targets
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ''
+          ENABLE_ANDROID: 'true'
+          ENABLE_MACOS: 'true'
+        run: ./tool/ci-build-plan.ps1
+
+  package:
+    needs: plan
+    name: Package ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
+        if: runner.os == 'Linux'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Select Android NDK
+        if: runner.os == 'Linux'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "GRADLE_OPTS=${GRADLE_OPTS:-} -Dorg.gradle.vfs.watch=false" >> "$GITHUB_ENV"
+      - name: Select Xcode
+        if: runner.os == 'macOS'
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+        run: |
+          xcodebuild -version
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/restore-flutter
+        with:
+          architecture: ${{ matrix.arch }}
+      - name: Build and verify preview
+        shell: pwsh
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+          BUILD_VERSION: ${{ needs.plan.outputs.version }}
+          BILISAIL_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./tool/build-release.ps1 -Target $env:BUILD_TARGET -Version $env:BUILD_VERSION -AndroidPreviewSigning:($env:BUILD_TARGET.StartsWith('android-'))
+      - uses: ./.github/actions/upload-artifact
+        with:
+          name: BiliSail-${{ matrix.target }}-${{ needs.plan.outputs.version }}-preview
+          path: artifacts/${{ matrix.target }}/release/*
+          if-no-files-found: error
+          compression-level: 0

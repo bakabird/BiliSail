@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ['**', '!dependabot/**']
+    branches: ['**', '!dependabot/**', '!build/macos-android']
     paths-ignore:
       - 'site/**'
   pull_request:
