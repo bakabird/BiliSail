@@ -55,6 +55,8 @@ import '../features/feed/application/feed_controller.dart';
 import '../features/feed/application/home_controller.dart';
 import '../features/feed/domain/home_channel.dart';
 import '../features/feed/presentation/feed_screen.dart';
+import '../features/feed/presentation/sidebar_feed.dart';
+import '../features/settings/presentation/sidebar_tab_settings.dart';
 import '../features/library/presentation/history_screen.dart';
 import '../features/search/application/search_controller.dart';
 import '../features/search/presentation/search_screen.dart';
@@ -176,6 +178,7 @@ GoRouter createBiliRouter({
             navigationBarMode: settings.navigationBarMode,
             hiddenHomeTabs: settings.hiddenHomeTabs,
             homeTabOrder: settings.homeTabOrder,
+            sidebarTabs: settings.sidebarTabs,
             showSidebarInPlaybackTabs: settings.showSidebarInPlaybackTabs,
             predictiveBackEnabled: settings.predictiveBackEnabled,
             sidebarStyle: settings.sidebarStyle,
@@ -240,6 +243,7 @@ GoRouter createBiliRouter({
         for (final path in [
           '/',
           '/featured',
+          '/custom',
           '/story/:bvid',
           '/search',
           '/video/:bvid',
@@ -423,6 +427,24 @@ final class _WorkspacePage extends ConsumerWidget {
     bool signedIn,
   ) => WorkspaceRootPage(
     location: tab.location,
+    customIds: {for (final item in navigation.sidebarTabs) item.id},
+    customBuilder: (context, location) {
+      final item = navigation.customTab(location);
+      if (item == null) {
+        return StateView.empty(
+          message: '此标签页已删除',
+          actionLabel: '返回',
+          onAction: () => context.go('/'),
+        );
+      }
+      return _rootBranch(
+        section: WorkspaceRootSection.custom,
+        builder: (context) => SidebarFeed(
+          tab: item,
+          onConfigure: () => showSidebarTabEditor(context, item),
+        ),
+      );
+    },
     feedBuilder: (context, location) => _rootBranch(
       section: WorkspaceRootSection.feed,
       refreshFeed: navigation.channelFor(location).hasVideoFeed,
@@ -714,7 +736,7 @@ final class _WorkspacePage extends ConsumerWidget {
         origin != null &&
         !origin.hasScheme &&
         !origin.hasAuthority &&
-        const {'/', '/me'}.contains(origin.path);
+        const {'/', '/me', '/custom'}.contains(origin.path);
     void back() {
       if (canReturn) {
         context.go(navigation.settingsReturnLocation(origin).toString());

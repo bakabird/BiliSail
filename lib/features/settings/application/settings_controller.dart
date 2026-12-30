@@ -223,6 +223,26 @@ final class SettingsController extends AsyncNotifier<AppSettings> {
       update((current) => current.copyWith(closeTabOnDoubleClick: value));
   Future<void> setNavigationBarMode(NavigationBarMode value) =>
       update((current) => current.copyWith(navigationBarMode: value));
+  Future<void> saveSidebarTab(SidebarTab tab) => update((current) {
+    final tabs = [...current.sidebarTabs];
+    final index = tabs.indexWhere((item) => item.id == tab.id);
+    if (index < 0) {
+      tabs.add(tab);
+    } else {
+      tabs[index] = tab;
+    }
+    return current.copyWith(sidebarTabs: tabs);
+  });
+
+  Future<void> deleteSidebarTab(String id) => update(
+    (current) => current.copyWith(
+      sidebarTabs: [
+        for (final tab in current.sidebarTabs)
+          if (tab.id != id) tab,
+      ],
+    ),
+  );
+
   Future<void> setHomeTabs(HomeTabChanges changes) => update((current) {
     final hidden = current.hiddenHomeTabs.toSet();
     for (final MapEntry(key: tab, value: visible)

@@ -63,7 +63,7 @@ class SqliteSettingsRepository
   });
 
   static const _snapshotKey = 'preferences.v1';
-  static const _snapshotVersion = 103;
+  static const _snapshotVersion = 104;
   static const _firstHideHomeVersion = 103;
   static const _firstNeutralThemeVersion = 97;
   static const _firstMobileQualityVersion = 87;
@@ -245,6 +245,7 @@ class SqliteSettingsRepository
         },
         _ => {if (!boolean('showFeaturedNavigation', true)) HomeTab.featured},
       },
+      sidebarTabs: SidebarTab.readList(decoded['sidebarTabs']),
       homeTabOrder: HomeTabOrder.fromJson(decoded['homeTabOrder']),
       showSidebarInPlaybackTabs: boolean('showSidebarInPlaybackTabs', false),
       fullTextTooltips: boolean('fullTextTooltips', defaultFullTextTooltips),
@@ -577,6 +578,7 @@ class SqliteSettingsRepository
         'dynamicFilter': value.dynamicFilter.toJson(),
         'navigationBarMode': value.navigationBarMode.name,
         'hiddenHomeTabs': [for (final tab in value.hiddenHomeTabs) tab.name],
+        'sidebarTabs': [for (final tab in value.sidebarTabs) tab.toJson()],
         'homeTabOrder': value.homeTabOrder.toJson(),
         'showSidebarInPlaybackTabs': value.showSidebarInPlaybackTabs,
         'fullTextTooltips': value.fullTextTooltips,

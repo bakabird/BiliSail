@@ -23,6 +23,8 @@ export '../../../domain/video_continuation.dart';
 import '../../../domain/playback_network.dart';
 import '../../../domain/playback_progress_reporting.dart';
 import 'shortcut_settings.dart';
+import '../../../domain/sidebar_tab.dart';
+export '../../../domain/sidebar_tab.dart';
 import 'home_tab_order.dart';
 export 'home_tab_order.dart';
 import 'app_update.dart' show normalizeUpdateMirror;
@@ -193,6 +195,7 @@ final class AppSettings {
     this.closeTabOnRightClick = false,
     this.closeTabOnDoubleClick = false,
     this.navigationBarMode = NavigationBarMode.automatic,
+    List<SidebarTab> sidebarTabs = const [],
     Set<HomeTab> hiddenHomeTabs = const {},
     this.homeTabOrder = const HomeTabOrder(),
     this.showSidebarInPlaybackTabs = false,
@@ -305,7 +308,8 @@ final class AppSettings {
     this.sponsorBlockServerUrl = '',
     this.sponsorBlockBottomPadding = 120.0,
     List<String> sponsorBlockCategories = supportedSponsorCategories,
-  }) : hiddenHomeTabs = Set.unmodifiable(
+  }) : sidebarTabs = SidebarTab.normalize(sidebarTabs),
+       hiddenHomeTabs = Set.unmodifiable(
          hiddenHomeTabs.where(HomeTab.optional.contains),
        ),
        playbackMode =
@@ -454,6 +458,7 @@ final class AppSettings {
        sponsorBlockServerUrl = '',
        autoSkipPgcIntroOutro = false,
        sponsorBlockBottomPadding = 120.0,
+       sidebarTabs = const [],
        hiddenHomeTabs = const {},
        _danmakuBlockedWords = const [],
        _sponsorBlockCategories = supportedSponsorCategories;
@@ -476,6 +481,7 @@ final class AppSettings {
   final bool closeTabOnDoubleClick;
   final NavigationBarMode navigationBarMode;
   final Set<HomeTab> hiddenHomeTabs;
+  final List<SidebarTab> sidebarTabs;
   final HomeTabOrder homeTabOrder;
   final bool showSidebarInPlaybackTabs;
   final bool fullTextTooltips;
@@ -677,6 +683,7 @@ final class AppSettings {
     bool? closeTabOnDoubleClick,
     NavigationBarMode? navigationBarMode,
     Set<HomeTab>? hiddenHomeTabs,
+    List<SidebarTab>? sidebarTabs,
     HomeTabOrder? homeTabOrder,
     bool? showSidebarInPlaybackTabs,
     bool? fullTextTooltips,
@@ -806,6 +813,7 @@ final class AppSettings {
     closeTabOnDoubleClick: closeTabOnDoubleClick ?? this.closeTabOnDoubleClick,
     navigationBarMode: navigationBarMode ?? this.navigationBarMode,
     hiddenHomeTabs: hiddenHomeTabs ?? this.hiddenHomeTabs,
+    sidebarTabs: sidebarTabs ?? this.sidebarTabs,
     homeTabOrder: homeTabOrder ?? this.homeTabOrder,
     showSidebarInPlaybackTabs:
         showSidebarInPlaybackTabs ?? this.showSidebarInPlaybackTabs,

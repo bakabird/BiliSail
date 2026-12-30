@@ -42,13 +42,15 @@ enum WorkspaceSection {
   mine('我的'),
   messages('消息'),
   downloads('下载'),
-  settings('设置');
+  settings('设置'),
+  custom('自定义标签页');
 
   const WorkspaceSection(this.label);
   final String label;
 }
 
 WorkspaceSection sectionForLocation(Uri location, {required bool compact}) {
+  if (location.path == '/custom') return WorkspaceSection.custom;
   if (location.path == '/featured') return WorkspaceSection.featured;
   if (location.path == '/settings') return WorkspaceSection.settings;
   if (location.path == '/messages') return WorkspaceSection.messages;
@@ -70,12 +72,20 @@ final class HomeNavigation {
     required this.compact,
     this.hidden = const {},
     this.order = const HomeTabOrder(),
+    this.sidebarTabs = const [],
     this.defaultDynamicTab = DynamicPageTab.dynamic,
   });
 
   final bool compact;
   final Set<HomeTab> hidden;
   final HomeTabOrder order;
+  final List<SidebarTab> sidebarTabs;
+
+  SidebarTab? customTab(Uri location) => location.path == '/custom'
+      ? sidebarTabs
+            .where((tab) => tab.id == location.queryParameters['id'])
+            .firstOrNull
+      : null;
   final DynamicPageTab defaultDynamicTab;
 
   WorkspaceSection get startSection => hidden.contains(HomeTab.home)
@@ -120,6 +130,7 @@ final class HomeNavigation {
     WorkspaceSection.dynamic => _channelsFor(HomeTabBar.dynamic),
     WorkspaceSection.live => [HomeChannel.live],
     WorkspaceSection.mine => [HomeChannel.watchLater, HomeChannel.favorites],
+    WorkspaceSection.custom ||
     WorkspaceSection.featured ||
     WorkspaceSection.messages ||
     WorkspaceSection.downloads ||
@@ -152,6 +163,9 @@ final class HomeNavigation {
 
   /// Returning from settings must not reopen the channel just hidden.
   Uri settingsReturnLocation(Uri origin) {
+    if (origin.path == '/custom' && customTab(origin) == null) {
+      return Uri(path: '/');
+    }
     final name = origin.queryParameters['channel'];
     if (origin.path != '/') return origin;
     if (name == null && startSection == WorkspaceSection.home) return origin;

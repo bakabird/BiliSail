@@ -41,6 +41,7 @@ import 'shortcut_coordinator.dart';
 import '../features/settings/domain/shortcut_settings.dart';
 import '../features/settings/domain/settings_category.dart';
 import '../features/settings/domain/app_settings.dart';
+import '../features/settings/presentation/sidebar_tab_settings.dart';
 import '../shared/ui/smooth_scroll_behavior.dart';
 import '../shared/ui/bili_icons.dart';
 import '../shared/ui/bili_theme.dart';
@@ -199,6 +200,7 @@ final class BiliAppShell extends StatefulWidget {
     this.navigationBarMode = NavigationBarMode.automatic,
     this.hiddenHomeTabs = const {},
     this.homeTabOrder = const HomeTabOrder(),
+    this.sidebarTabs = const [],
     this.showSidebarInPlaybackTabs = false,
     this.sidebarCollapsed,
     this.defaultDynamicTab = DynamicPageTab.dynamic,
@@ -224,6 +226,7 @@ final class BiliAppShell extends StatefulWidget {
   final NavigationBarMode navigationBarMode;
   final Set<HomeTab> hiddenHomeTabs;
   final HomeTabOrder homeTabOrder;
+  final List<SidebarTab> sidebarTabs;
   final bool showSidebarInPlaybackTabs;
   final bool? sidebarCollapsed;
   final DynamicPageTab defaultDynamicTab;
@@ -353,6 +356,7 @@ final class _BiliAppShellState extends State<BiliAppShell>
     compact: _compactLayout(_navigationWidth),
     hidden: widget.hiddenHomeTabs,
     order: widget.homeTabOrder,
+    sidebarTabs: widget.sidebarTabs,
     defaultDynamicTab: widget.defaultDynamicTab,
   );
   bool get _centerWideTabs =>
@@ -385,6 +389,7 @@ final class _BiliAppShellState extends State<BiliAppShell>
     if (!tab.pinned || !tab.isRoot) return false;
     final navigation = _navigation;
     final section = navigation.sectionFor(tab.location);
+    if (tab.isCustom) return _usesBottomNavigation(_navigationWidth);
     if (section == navigation.startSection) return false;
     if (_television) {
       return !_canReturnFromMessages;
@@ -1783,7 +1788,9 @@ final class _BiliAppShellState extends State<BiliAppShell>
             const SizedBox(width: 7),
             Flexible(
               child: Text(
-                title ?? workspacePageHeading(tab),
+                title ??
+                    _navigation.customTab(tab.location)?.name ??
+                    workspacePageHeading(tab),
                 key: ValueKey(
                   tab.isFeatured || tab.isPlayback
                       ? 'workspace-media-title'
@@ -1852,7 +1859,8 @@ final class _BiliAppShellState extends State<BiliAppShell>
             _homeButton(),
             Expanded(
               child: Text(
-                _frameTab(context).title,
+                _navigation.customTab(_frameTab(context).location)?.name ??
+                    _frameTab(context).title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -2132,7 +2140,7 @@ final class _BiliAppShellState extends State<BiliAppShell>
     );
   }
 
-  void _selectSection(WorkspaceSection section) {
+  void _selectSection(WorkspaceSection section, {String? customId}) {
     final reselectingFeatured =
         _workspace.active.isFeatured &&
         (!_desktopDual || !_detachedPlaybackSelected);
@@ -2141,6 +2149,8 @@ final class _BiliAppShellState extends State<BiliAppShell>
       setState(() {});
     }
     switch (section) {
+      case WorkspaceSection.custom:
+        if (customId != null) context.go('/custom?id=$customId');
       case WorkspaceSection.featured:
         if (reselectingFeatured) {
           _featuredSelection.value++;
@@ -2197,6 +2207,8 @@ final class _BiliAppShellState extends State<BiliAppShell>
 
   IconData _sectionIcon(WorkspaceSection section, {bool selected = false}) =>
       switch (section) {
+        WorkspaceSection.custom =>
+          selected ? Icons.folder_rounded : Icons.folder_outlined,
         WorkspaceSection.featured => Icons.video_collection_outlined,
         WorkspaceSection.home =>
           selected ? Icons.home_rounded : Icons.home_outlined,
@@ -2315,7 +2327,9 @@ final class _BiliAppShellState extends State<BiliAppShell>
     final colors = Theme.of(context).colorScheme;
     final navigation = _navigation;
     final sidebar = navigation.sidebar;
-    final section = navigation.sectionFor(_frameTab(context).location);
+    final active = _frameTab(context).location;
+    final section = navigation.sectionFor(active);
+    final customId = navigation.customTab(active)?.id;
     if (_television) {
       final tv = TelevisionWorkspace.of(context);
       return SingleChildScrollView(
@@ -2489,6 +2503,22 @@ final class _BiliAppShellState extends State<BiliAppShell>
         ),
       ),
     );
+    // Keep Mine reachable at the end of the default scroll region, even
+    // when a very short window can only show a single primary destination.
+    final customStart = split > 0 && sidebar[split - 1] == WorkspaceSection.mine
+        ? split - 1
+        : split;
+    Widget primaryEntry(WorkspaceSection item) {
+      final selected = !_frameTab(context).isPlayback && section == item;
+      return entry(
+        item.label,
+        _sectionIcon(item, selected: selected),
+        selected,
+        () => _selectSection(item),
+        key: ValueKey('workspace-nav-${item.name}'),
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final compactTools = constraints.maxHeight < 430;
@@ -2527,18 +2557,40 @@ final class _BiliAppShellState extends State<BiliAppShell>
                       ],
                     ),
                   ),
-                  for (final item in sidebar.take(split))
+                  for (final item in sidebar.take(customStart))
+                    primaryEntry(item),
+                  for (final tab in widget.sidebarTabs)
                     entry(
-                      item.label,
+                      tab.name,
                       _sectionIcon(
-                        item,
-                        selected:
-                            !_frameTab(context).isPlayback && section == item,
+                        WorkspaceSection.custom,
+                        selected: tab.id == customId,
                       ),
-                      !_frameTab(context).isPlayback && section == item,
-                      () => _selectSection(item),
-                      key: ValueKey('workspace-nav-${item.name}'),
+                      tab.id == customId,
+                      () => _selectSection(
+                        WorkspaceSection.custom,
+                        customId: tab.id,
+                      ),
+                      key: ValueKey('workspace-custom-${tab.id}'),
                     ),
+                  entry(
+                    '新建标签页',
+                    Icons.add_rounded,
+                    false,
+                    () async {
+                      final tab = await showSidebarTabEditor(context);
+                      if (mounted && tab != null) {
+                        _selectSection(
+                          WorkspaceSection.custom,
+                          customId: tab.id,
+                        );
+                      }
+                    },
+                    key: const ValueKey('workspace-new-sidebar-tab'),
+                    iconOnly: !extended,
+                  ),
+                  for (final item in sidebar.getRange(customStart, split))
+                    primaryEntry(item),
                 ],
               ),
             ),
@@ -2868,7 +2920,8 @@ final class _BiliAppShellState extends State<BiliAppShell>
                                 motion: ContentMotion.label,
                                 animateOnMount: _insertedTab == tab.id,
                                 child: Text(
-                                  tab.title,
+                                  _navigation.customTab(tab.location)?.name ??
+                                      tab.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontSize: 12),
@@ -2910,6 +2963,7 @@ final class _BiliAppShellState extends State<BiliAppShell>
   IconData _tabIcon(WorkspaceTab tab) => switch (tab.location.path) {
     '/' when _navigation.sectionFor(tab.location) == WorkspaceSection.dynamic =>
       _sectionIcon(WorkspaceSection.dynamic),
+    '/custom' => _sectionIcon(WorkspaceSection.custom),
     '/featured' => _sectionIcon(WorkspaceSection.featured),
     '/me' => _sectionIcon(WorkspaceSection.mine),
     '/messages' => _sectionIcon(WorkspaceSection.messages),
@@ -2935,7 +2989,8 @@ final class _BiliAppShellState extends State<BiliAppShell>
     bool integrated = false,
   }) {
     final active = _frameTab(context);
-    if (active.location.path == '/history' ||
+    if (active.isCustom ||
+        active.location.path == '/history' ||
         active.location.path == '/downloads' ||
         active.location.path == '/messages' ||
         active.location.path == '/settings' ||

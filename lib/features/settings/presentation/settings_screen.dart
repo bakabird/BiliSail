@@ -43,6 +43,7 @@ import 'app_update_host.dart';
 import 'update_download_panel.dart';
 import 'cdn_settings_tile.dart';
 import 'home_tab_settings.dart';
+import 'sidebar_tab_settings.dart';
 import 'keyword_filter_tile.dart';
 import 'log_export_button.dart';
 import 'playback_cache_settings_tile.dart';
@@ -1238,6 +1239,7 @@ final class _SettingsCategoryPageState
 
       _breakpoint(s, controller, LayoutBreakpoint.navigation),
     ]),
+    SidebarTabSettings(s.sidebarTabs),
     SettingsGroup('首页标签管理', [
       HomeTabSettings(
         hidden: s.hiddenHomeTabs,

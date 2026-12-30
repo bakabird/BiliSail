@@ -20,6 +20,7 @@ void main() {
     WorkspaceRootSection.account: Uri.parse('/me?section=favorites'),
     WorkspaceRootSection.messages: Uri.parse('/messages?talker=2'),
     WorkspaceRootSection.downloads: Uri.parse('/downloads'),
+    WorkspaceRootSection.custom: Uri.parse('/custom?id=one'),
     WorkspaceRootSection.settings: Uri.parse('/settings?section=playback'),
   };
   for (final initial in WorkspaceRootSection.values) {
@@ -46,6 +47,9 @@ void main() {
                   valueListenable: selection,
                   builder: (context, location, _) => WorkspaceRootPage(
                     location: location,
+                    customIds: const {'one'},
+                    customBuilder: (_, uri) =>
+                        probe(WorkspaceRootSection.custom, uri),
                     feedBuilder: (_, uri) =>
                         probe(WorkspaceRootSection.feed, uri),
                     featuredBuilder: (_, uri) =>
@@ -113,6 +117,47 @@ void main() {
       },
     );
   }
+
+  testWidgets('custom roots keep independent state until removed', (
+    tester,
+  ) async {
+    final selected = ValueNotifier('one');
+    addTearDown(selected.dispose);
+    Widget empty(BuildContext context, Uri uri) => const SizedBox();
+    final ids = {'one', 'two'};
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ValueListenableBuilder(
+          valueListenable: selected,
+          builder: (context, id, _) => WorkspaceRootPage(
+            location: Uri.parse('/custom?id=$id'),
+            customIds: {...ids},
+            customBuilder: (_, uri) => _Probe(key: ValueKey(id), uri: uri),
+            feedBuilder: empty,
+            featuredBuilder: empty,
+            accountBuilder: empty,
+            messagesBuilder: empty,
+            downloadsBuilder: empty,
+            settingsBuilder: empty,
+          ),
+        ),
+      ),
+    );
+    final first = tester.state<_ProbeState>(find.byType(_Probe));
+    selected.value = 'two';
+    await tester.pump();
+    final second = tester.state<_ProbeState>(find.byType(_Probe));
+    expect(second, isNot(same(first)));
+    expect(WorkspaceActivity.isActive(first.context), isFalse);
+    selected.value = 'one';
+    await tester.pump();
+    expect(tester.state<_ProbeState>(find.byType(_Probe)), same(first));
+    ids.remove('one');
+    selected.value = 'two';
+    await tester.pump();
+    expect(first.mounted, isFalse);
+    expect(tester.state<_ProbeState>(find.byType(_Probe)), same(second));
+  });
 
   testWidgets('hidden branches still receive provider updates', (tester) async {
     final location = ValueNotifier(Uri(path: '/'));

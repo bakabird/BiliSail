@@ -43,12 +43,14 @@ final class WorkspaceTab {
   bool get hasOwnNavigation =>
       isTopic || isDynamicDetail || isArticle || isArticleCollection;
   bool get isBrowse => location.path == '/';
+  bool get isCustom => location.path == '/custom';
   bool get isAccount => location.path == '/me';
   bool get isMessages => location.path == '/messages';
   bool get isDownloads => location.path == '/downloads';
   bool get isSettings => location.path == '/settings';
   bool get isRoot =>
       isBrowse ||
+      isCustom ||
       isFeatured ||
       isAccount ||
       isMessages ||
@@ -57,6 +59,7 @@ final class WorkspaceTab {
 
   String get title {
     if (isFeatured || isStory) return '精选';
+    if (isCustom) return '自定义标签页';
     if (isBrowse) return pinned ? '首页' : '浏览';
     if (location.path == '/search') {
       final query = location.queryParameters['q'] ?? '';
