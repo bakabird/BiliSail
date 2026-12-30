@@ -26,12 +26,14 @@ jobs:
           REQUESTED_VERSION: ''
           ENABLE_ANDROID: 'true'
           ENABLE_MACOS: 'true'
+          # Retry Intel packaging without regenerating temporary Android keys.
+          BUILD_TARGETS: ${{ contains(github.event.head_commit.message, '[intel-only]') && '["macos-x64"]' || '' }}
         run: ./tool/ci-build-plan.ps1
 
   package:
     needs: plan
     name: Package ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.target == 'macos-x64' && 'macos-15-intel' || matrix.runner }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -60,7 +62,7 @@ jobs:
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
       - uses: ./.github/actions/restore-flutter
         with:
-          architecture: ${{ matrix.arch }}
+          architecture: ${{ runner.arch }}
       - name: Build and verify preview
         shell: pwsh
         env:
