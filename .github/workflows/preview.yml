@@ -26,7 +26,7 @@ jobs:
           REQUESTED_VERSION: ''
           ENABLE_ANDROID: 'true'
           ENABLE_MACOS: 'true'
-          BUILD_TARGETS: '["macos-arm64","android-arm64","android-armv7"]'
+          BUILD_TARGETS: '["macos-arm64","android-arm64"]'
         run: ./tool/ci-build-plan.ps1
 
   package:
