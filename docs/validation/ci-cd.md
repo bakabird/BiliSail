@@ -447,6 +447,16 @@ Release 草稿及全部附件上传成功后，使用 GitHub 官方 [actions/git
 
 ## Android 固定签名与覆盖升级
 
+### bakabird/BiliSail 分支预览包
+
+推送到 `build/macos-android` 时，[预览工作流](../../.github/workflows/preview.yml) 默认打包 Android ARM64 和 macOS Apple 芯片版。末次提交信息带 `[android-only]` 或 `[macos-only]` 可单独打包对应平台。
+
+仅 Android 打包任务使用 `android-preview-signing` 环境。该环境只允许上述分支，保存 `PREVIEW_KEYSTORE_BASE64` 和 `PREVIEW_KEYSTORE_PASSWORD`。PKCS12 密钥别名为 `bilisail-preview`，密钥与密钥库共用密码。工作流固定校验公开证书 SHA-256，凭据缺失或证书不符时停止。设置 `BILISAIL_PREVIEW_PACKAGE=true` 保持预览包原有权限。
+
+首次从旧临时签名切换时，先备份需要保留的数据，再卸载旧版并安装固定签名版。此后使用同一签名和包名、版本码不低于已安装版本的预览包即可覆盖安装。保留仓库外的加密密钥库和密码备份，恢复凭据时沿用原密钥。
+
+### 通用 CI 和 Release
+
 2026-10-07 起，push、手动 CI 和 Release 共用固定 release keystore。仓库 Actions Secrets 配置：
 
 | 名称 | 内容 |

@@ -28,8 +28,10 @@ jobs:
           REQUESTED_VERSION: ''
           ENABLE_ANDROID: 'true'
           ENABLE_MACOS: 'true'
-          # Retry just the DMG without replacing an already tested APK.
-          BUILD_TARGETS: ${{ contains(github.event.head_commit.message, '[macos-only]') && '["macos-arm64"]' || '["macos-arm64","android-arm64"]' }}
+          BUILD_TARGETS: >-
+            ${{ contains(github.event.head_commit.message, '[macos-only]') && '["macos-arm64"]' ||
+                contains(github.event.head_commit.message, '[android-only]') && '["android-arm64"]' ||
+                '["macos-arm64","android-arm64"]' }}
         run: ./tool/ci-build-plan.ps1
       - uses: ./.github/actions/restore-flutter
       - name: Check formatting, analysis and packaging rules
@@ -42,50 +44,72 @@ jobs:
       - name: Test settings and app navigation
         run: flutter test --no-pub --reporter expanded test/features/settings test/app
 
-  package:
+  package-android:
     needs: plan
-    name: Package ${{ matrix.target }}
-    runs-on: ${{ matrix.target == 'macos-arm64' && 'macos-26' || matrix.runner }}
+    if: contains(fromJSON(needs.plan.outputs.matrix).include.*.target, 'android-arm64')
+    name: Package android-arm64
+    runs-on: ubuntu-24.04
+    environment: android-preview-signing
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
-        if: runner.os == 'Linux'
         with:
           distribution: temurin
           java-version: '17'
       - name: Select Android NDK
-        if: runner.os == 'Linux'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358'
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "GRADLE_OPTS=${GRADLE_OPTS:-} -Dorg.gradle.vfs.watch=false" >> "$GITHUB_ENV"
-      - name: Select Xcode
-        if: runner.os == 'macOS'
+      - uses: ./.github/actions/restore-flutter
+      - name: Build and verify signed preview
+        shell: pwsh
         env:
-          DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+          BUILD_VERSION: ${{ needs.plan.outputs.version }}
+          BILISAIL_GITHUB_TOKEN: ${{ github.token }}
+          BILISAIL_PREVIEW_PACKAGE: 'true'
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.PREVIEW_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.PREVIEW_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: bilisail-preview
+          ANDROID_KEY_PASSWORD: ${{ secrets.PREVIEW_KEYSTORE_PASSWORD }}
+          ANDROID_SIGNING_CERTIFICATE_SHA256: 'cd7faefc84956191185a2e5913bd9d10c9c676a44b3bfef2276cb213b933bb62'
+        run: ./tool/build-release.ps1 -Target android-arm64 -Version $env:BUILD_VERSION
+      - uses: ./.github/actions/upload-artifact
+        with:
+          name: BiliSail-android-arm64-${{ needs.plan.outputs.version }}-preview
+          path: artifacts/android-arm64/release/*
+          if-no-files-found: error
+          compression-level: 0
+
+  package-macos:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.matrix).include.*.target, 'macos-arm64')
+    name: Package macos-arm64
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Select Xcode
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
         run: |
           xcodebuild -version
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
       - uses: ./.github/actions/restore-flutter
-        with:
-          architecture: ${{ matrix.arch }}
       - name: Build and verify preview
         shell: pwsh
         env:
-          BUILD_TARGET: ${{ matrix.target }}
           BUILD_VERSION: ${{ needs.plan.outputs.version }}
           BILISAIL_GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          ./tool/build-release.ps1 -Target $env:BUILD_TARGET -Version $env:BUILD_VERSION -AndroidPreviewSigning:($env:BUILD_TARGET.StartsWith('android-'))
+        run: ./tool/build-release.ps1 -Target macos-arm64 -Version $env:BUILD_VERSION
       - uses: ./.github/actions/upload-artifact
         with:
-          name: BiliSail-${{ matrix.target }}-${{ needs.plan.outputs.version }}-preview
-          path: artifacts/${{ matrix.target }}/release/*
+          name: BiliSail-macos-arm64-${{ needs.plan.outputs.version }}-preview
+          path: artifacts/macos-arm64/release/*
           if-no-files-found: error
           compression-level: 0

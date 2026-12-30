@@ -61,6 +61,8 @@ val releaseSigningValues = listOf(
 val hasReleaseSigning = releaseSigningValues.all { !it.isNullOrBlank() }
 val hasAnyReleaseSigning = releaseSigningValues.any { !it.isNullOrBlank() }
 val usePreviewSigning = System.getenv("ANDROID_PREVIEW_SIGNING") == "true"
+// Fixed-key previews also omit the direct release's install-packages permission.
+val isPreviewPackage = usePreviewSigning || System.getenv("BILISAIL_PREVIEW_PACKAGE") == "true"
 
 if (hasAnyReleaseSigning && !hasReleaseSigning) {
     throw GradleException("Android release signing environment is incomplete.")
@@ -81,7 +83,7 @@ android {
     sourceSets.getByName("main").res.srcDir(
         if (isDevelopmentBuild) "src/tvDevelopment/res" else "src/tvProduction/res",
     )
-    if (!isDevelopmentBuild && !usePreviewSigning) {
+    if (!isDevelopmentBuild && !isPreviewPackage) {
         sourceSets.getByName("release").manifest.srcFile("src/directRelease/AndroidManifest.xml")
     }
 
