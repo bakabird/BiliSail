@@ -28,7 +28,8 @@ jobs:
           REQUESTED_VERSION: ''
           ENABLE_ANDROID: 'true'
           ENABLE_MACOS: 'true'
-          BUILD_TARGETS: '["macos-arm64","android-arm64"]'
+          # Retry just the DMG without replacing an already tested APK.
+          BUILD_TARGETS: ${{ contains(github.event.head_commit.message, '[macos-only]') && '["macos-arm64"]' || '["macos-arm64","android-arm64"]' }}
         run: ./tool/ci-build-plan.ps1
       - uses: ./.github/actions/restore-flutter
       - name: Check formatting, analysis and packaging rules
@@ -44,7 +45,7 @@ jobs:
   package:
     needs: plan
     name: Package ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.target == 'macos-arm64' && 'macos-26' || matrix.runner }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
