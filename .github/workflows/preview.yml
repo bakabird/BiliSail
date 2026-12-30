@@ -12,7 +12,9 @@ env:
 
 jobs:
   plan:
+    name: Validate settings and navigation
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     outputs:
       version: ${{ steps.targets.outputs.version }}
       matrix: ${{ steps.targets.outputs.matrix }}
@@ -28,6 +30,16 @@ jobs:
           ENABLE_MACOS: 'true'
           BUILD_TARGETS: '["macos-arm64","android-arm64"]'
         run: ./tool/ci-build-plan.ps1
+      - uses: ./.github/actions/restore-flutter
+      - name: Check formatting, analysis and packaging rules
+        shell: pwsh
+        run: ./tool/check.ps1 -Stage Lint -EnforceLockfile
+      - name: Prepare SQLite for tests
+        env:
+          BILISAIL_GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tool/prepare-sqlite-assets.py
+      - name: Test settings and app navigation
+        run: flutter test --no-pub --reporter expanded test/features/settings test/app
 
   package:
     needs: plan

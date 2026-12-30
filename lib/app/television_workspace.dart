@@ -160,7 +160,9 @@ class TelevisionWorkspaceState extends State<TelevisionWorkspace> {
   );
 
   bool _sidebar() =>
-      _focus(_links[_section]) || _focus(_links[WorkspaceSection.home]);
+      _focus(_links[_section]) ||
+      _focus(_links[WorkspaceSection.home]) ||
+      _focus(_links[WorkspaceSection.dynamic]);
 
   bool get _inSidebar => _links.values.any((node) => node.hasFocus);
 

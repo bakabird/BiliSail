@@ -34,11 +34,11 @@ void main() {
           final filtered = HomeNavigation(compact: compact, hidden: {tab});
           List<String> names(HomeNavigation navigation) => [
             for (final section in navigation.sidebar) section.name,
-            for (final channel
-                in navigation
-                    .groups(HomeChannel.recommended)
-                    .expand((group) => group))
-              channel.name,
+            for (final section in [
+              WorkspaceSection.home,
+              WorkspaceSection.dynamic,
+            ])
+              for (final channel in navigation.channels(section)) channel.name,
           ];
           expect(names(normal), contains(tab.name));
           expect(
@@ -53,6 +53,28 @@ void main() {
       }
     },
   );
+  test('hiding home starts in dynamics and keeps direct live links', () {
+    for (final compact in [false, true]) {
+      final navigation = HomeNavigation(
+        compact: compact,
+        hidden: {HomeTab.home, HomeTab.featured},
+        defaultDynamicTab: DynamicPageTab.videoDynamic,
+      );
+      expect(navigation.startSection, WorkspaceSection.dynamic);
+      expect(navigation.channelFor(Uri.parse('/')), HomeChannel.videoDynamic);
+      expect(
+        navigation.settingsReturnLocation(Uri.parse('/?channel=popular&tab=2')),
+        Uri.parse('/?tab=2&channel=videoDynamic'),
+      );
+      expect(
+        navigation.groups(HomeChannel.videoDynamic).expand((group) => group),
+        isNot(contains(HomeChannel.recommended)),
+      );
+      final live = Uri.parse('/?channel=live&section=我的关注');
+      expect(navigation.channelFor(live), HomeChannel.live);
+      expect(navigation.settingsReturnLocation(live), live);
+    }
+  });
   test('only fixed destinations remain when all optional tabs are hidden', () {
     for (final compact in [false, true]) {
       final navigation = HomeNavigation(
@@ -60,7 +82,6 @@ void main() {
         hidden: HomeTab.values.toSet(),
       );
       expect(navigation.sidebar, [
-        WorkspaceSection.home,
         WorkspaceSection.dynamic,
         WorkspaceSection.mine,
       ]);
@@ -81,7 +102,7 @@ void main() {
       ]) {
         expect(
           navigation.channelFor(Uri.parse('/?channel=$channel')),
-          HomeChannel.recommended,
+          HomeChannel.dynamic,
         );
       }
       expect(

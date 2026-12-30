@@ -201,7 +201,7 @@ void main() {
     expect(database.schemaVersion, 4);
   });
 
-  testWidgets('featured switch updates bottom and sidebar navigation', (
+  testWidgets('home and featured switches update both navigation bars', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -228,9 +228,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     final open = find.byKey(const ValueKey('home-tab-editor'));
-    final toggle = find.byKey(const ValueKey('home-tab-featured'));
     final bottom = find.byKey(const ValueKey('workspace-bottom-featured'));
     final sidebar = find.byKey(const ValueKey('workspace-nav-featured'));
+    final homeBottom = find.byKey(const ValueKey('workspace-bottom-home'));
+    final homeSidebar = find.byKey(const ValueKey('workspace-nav-home'));
 
     Future<void> tap(Finder target) async {
       await tester.ensureVisible(target);
@@ -239,7 +240,12 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> toggleFeatured(String bar, {required bool from}) async {
+    Future<void> toggleTab(
+      String bar,
+      HomeTab tab, {
+      required bool from,
+    }) async {
+      final toggle = find.byKey(ValueKey('home-tab-${tab.name}'));
       await tap(open);
       await tap(
         find.descendant(of: find.byType(Dialog), matching: find.text(bar)),
@@ -251,29 +257,37 @@ void main() {
     }
 
     expect(bottom, findsOneWidget);
-    await toggleFeatured('底栏', from: true);
+    await toggleTab('底栏', HomeTab.featured, from: true);
     expect(bottom, findsNothing);
+    expect(homeBottom, findsOneWidget);
     expect(
       find.byKey(const ValueKey('workspace-bottom-dynamic')),
       findsOneWidget,
     );
     expect(repository.value.hiddenHomeTabs, {HomeTab.featured});
+    await toggleTab('底栏', HomeTab.home, from: true);
+    expect(homeBottom, findsNothing);
+    expect(repository.value.hiddenHomeTabs, {HomeTab.home, HomeTab.featured});
 
     for (final width in [1280.0, 1680.0]) {
       tester.view.physicalSize = Size(width, 900);
       await tester.pumpAndSettle();
       expect(sidebar, findsNothing);
+      expect(homeSidebar, findsNothing);
       expect(
         find.byKey(const ValueKey('workspace-nav-dynamic')),
         findsOneWidget,
       );
     }
-    await toggleFeatured('侧边栏', from: false);
+    await toggleTab('侧边栏', HomeTab.featured, from: false);
     expect(sidebar, findsOneWidget);
+    expect(homeSidebar, findsNothing);
+    await toggleTab('侧边栏', HomeTab.home, from: false);
+    expect(homeSidebar, findsOneWidget);
     expect(repository.value.hiddenHomeTabs, isEmpty);
 
     repository.failWrites = true;
-    await toggleFeatured('侧边栏', from: true);
+    await toggleTab('侧边栏', HomeTab.featured, from: true);
     expect(sidebar, findsOneWidget);
     expect(repository.value.hiddenHomeTabs, isEmpty);
     expect(find.text('设置保存失败，请重试'), findsOneWidget);

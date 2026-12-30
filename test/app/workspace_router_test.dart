@@ -274,9 +274,11 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(key('workspace-utility-navigation'), findsNothing);
-      await tap('workspace-nav-home');
-      expect(feed().channel, HomeChannel.recommended);
-      expect(feed().channelGroups?.first, [HomeChannel.recommended]);
+      expect(key('workspace-nav-home'), findsNothing);
+      expect(key('workspace-nav-featured'), findsNothing);
+      await tap('workspace-nav-dynamic');
+      expect(feed().channel, HomeChannel.dynamic);
+      expect(feed().channelGroups?.first, [HomeChannel.dynamic]);
       expect(tester.state(find.byType(FeedScreen)), same(original));
       await tap('workspace-nav-mine');
       await tap('account-open-settings');
@@ -285,8 +287,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(key('workspace-bottom-live'), findsNothing);
       expect(key('workspace-bottom-settings'), findsNothing);
+      expect(key('workspace-bottom-home'), findsNothing);
+      expect(key('workspace-bottom-featured'), findsNothing);
+      router.go('/');
+      await tester.pumpAndSettle();
+      expect(feed().channel, HomeChannel.dynamic);
+      await tap('workspace-bottom-mine');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(feed().channel, HomeChannel.dynamic);
       await controller.setHomeTabs((
-        visibility: {HomeTab.live: true},
+        visibility: {HomeTab.home: true, HomeTab.live: true},
         orders: {},
       ));
       await tester.pumpAndSettle();

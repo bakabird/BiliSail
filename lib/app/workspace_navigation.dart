@@ -70,17 +70,36 @@ final class HomeNavigation {
     required this.compact,
     this.hidden = const {},
     this.order = const HomeTabOrder(),
+    this.defaultDynamicTab = DynamicPageTab.dynamic,
   });
 
   final bool compact;
   final Set<HomeTab> hidden;
   final HomeTabOrder order;
+  final DynamicPageTab defaultDynamicTab;
+
+  WorkspaceSection get startSection => hidden.contains(HomeTab.home)
+      ? WorkspaceSection.dynamic
+      : WorkspaceSection.home;
+
+  HomeChannel get defaultDynamicChannel =>
+      defaultDynamicTab == DynamicPageTab.videoDynamic &&
+          !hidden.contains(HomeTab.videoDynamic)
+      ? HomeChannel.videoDynamic
+      : HomeChannel.dynamic;
 
   // Direct links such as "我的关注" can still open a standalone live page.
-  bool get liveInHome => compact && !hidden.contains(HomeTab.live);
+  bool get liveInHome =>
+      compact &&
+      startSection == WorkspaceSection.home &&
+      !hidden.contains(HomeTab.live);
 
-  WorkspaceSection sectionFor(Uri location) =>
-      sectionForLocation(location, compact: liveInHome);
+  WorkspaceSection sectionFor(Uri location) {
+    final section = sectionForLocation(location, compact: liveInHome);
+    return location.path == '/' && section == WorkspaceSection.home
+        ? startSection
+        : section;
+  }
 
   Iterable<HomeTab> _visible(HomeTabBar bar) =>
       order.visible(bar, compact: compact, hidden: hidden);
@@ -108,7 +127,7 @@ final class HomeNavigation {
   };
 
   List<List<HomeChannel>> groups(HomeChannel selected) => [
-    channels(WorkspaceSection.home),
+    if (startSection == WorkspaceSection.home) channels(WorkspaceSection.home),
     channels(WorkspaceSection.dynamic),
     if (!liveInHome &&
         (selected == HomeChannel.live || !hidden.contains(HomeTab.live)))
@@ -126,7 +145,7 @@ final class HomeNavigation {
     if (channel != null && visible.contains(channel)) return channel;
     return switch (section) {
       WorkspaceSection.home => HomeChannel.recommended,
-      WorkspaceSection.dynamic => HomeChannel.dynamic,
+      WorkspaceSection.dynamic => defaultDynamicChannel,
       _ => visible.firstOrNull ?? HomeChannel.recommended,
     };
   }
@@ -134,17 +153,19 @@ final class HomeNavigation {
   /// Returning from settings must not reopen the channel just hidden.
   Uri settingsReturnLocation(Uri origin) {
     final name = origin.queryParameters['channel'];
-    if (origin.path != '/' || name == null) return origin;
+    if (origin.path != '/') return origin;
+    if (name == null && startSection == WorkspaceSection.home) return origin;
     final channel = channelFor(origin);
-    if (channel.name == name &&
-        !(channel == HomeChannel.live && hidden.contains(HomeTab.live))) {
-      return origin;
-    }
+    final destination =
+        channel == HomeChannel.live && hidden.contains(HomeTab.live)
+        ? channelFor(Uri(path: '/'))
+        : channel;
+    if (destination.name == name) return origin;
     return Uri(
       path: '/',
       queryParameters: {
         'tab': ?origin.queryParameters['tab'],
-        'channel': channel == HomeChannel.dynamic ? 'dynamic' : 'recommended',
+        'channel': destination.name,
       },
     );
   }

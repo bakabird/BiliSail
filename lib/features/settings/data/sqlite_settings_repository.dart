@@ -63,7 +63,8 @@ class SqliteSettingsRepository
   });
 
   static const _snapshotKey = 'preferences.v1';
-  static const _snapshotVersion = 102;
+  static const _snapshotVersion = 103;
+  static const _firstHideHomeVersion = 103;
   static const _firstNeutralThemeVersion = 97;
   static const _firstMobileQualityVersion = 87;
   static const _firstDouyinSnapshotVersion = 62;
@@ -150,6 +151,13 @@ class SqliteSettingsRepository
     }
 
     final version = integer('schemaVersion', 0);
+    // Home was mandatory in older snapshots. Ignore stale entries before
+    // any migration writes the current version back to disk.
+    if (version < _firstHideHomeVersion) {
+      if (decoded['hiddenHomeTabs'] case final List<Object?> names) {
+        names.removeWhere((name) => name == HomeTab.home.name);
+      }
+    }
     if (version < _firstNeutralThemeVersion &&
         decoded['theme'] == 'darkAmoled') {
       decoded['theme'] = AppThemePreference.darkNeutral.name;

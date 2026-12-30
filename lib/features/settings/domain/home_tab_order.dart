@@ -27,6 +27,7 @@ enum HomeTab {
     categories,
   ];
   static const optional = [
+    home,
     ...channels,
     featured,
     videoDynamic,

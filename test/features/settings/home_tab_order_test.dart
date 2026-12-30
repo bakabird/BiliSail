@@ -75,6 +75,31 @@ void main() {
     expect(order[bottom].clear, throwsUnsupportedError);
   });
 
+  test('home and featured visibility persist independently of order', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = SqliteSettingsRepository(db);
+    final order = const HomeTabOrder().withOrder(rail, [
+      HomeTab.featured,
+      HomeTab.dynamic,
+      HomeTab.home,
+    ]);
+    for (final hideHome in [true, false]) {
+      for (final hideFeatured in [true, false]) {
+        final hidden = {
+          if (hideHome) HomeTab.home,
+          if (hideFeatured) HomeTab.featured,
+        };
+        await repo.save(
+          AppSettings(homeTabOrder: order, hiddenHomeTabs: hidden),
+        );
+        final saved = await SqliteSettingsRepository(db).load();
+        expect(saved.hiddenHomeTabs, hidden);
+        expect(saved.homeTabOrder[rail], order[rail]);
+      }
+    }
+  });
+
   test(
     'each layout and bar persists separately, including hidden positions',
     () async {
@@ -305,7 +330,8 @@ void main() {
       expect(control('popular').value, isFalse);
       await tap(inDialog('侧边栏'));
       expect(control('live').value, isFalse);
-      for (final fixed in ['home', 'dynamic', 'mine']) {
+      expect(control('home').onChanged, isNotNull);
+      for (final fixed in ['dynamic', 'mine']) {
         expect(control(fixed).value, isTrue);
         expect(control(fixed).onChanged, isNull);
       }

@@ -353,6 +353,7 @@ final class _BiliAppShellState extends State<BiliAppShell>
     compact: _compactLayout(_navigationWidth),
     hidden: widget.hiddenHomeTabs,
     order: widget.homeTabOrder,
+    defaultDynamicTab: widget.defaultDynamicTab,
   );
   bool get _centerWideTabs =>
       widget.wideTabAlignment == WideTabAlignment.center;
@@ -381,21 +382,14 @@ final class _BiliAppShellState extends State<BiliAppShell>
 
   bool get _canReturnHome {
     final tab = _displayTab;
-    if (_television) {
-      return tab.pinned &&
-          tab.isRoot &&
-          !_canReturnFromMessages &&
-          sectionForLocation(tab.location, compact: false) !=
-              WorkspaceSection.home;
-    }
-    if (!tab.pinned ||
-        !tab.isRoot ||
-        !_usesBottomNavigation(_navigationWidth)) {
-      return false;
-    }
+    if (!tab.pinned || !tab.isRoot) return false;
     final navigation = _navigation;
     final section = navigation.sectionFor(tab.location);
-    return section != WorkspaceSection.home &&
+    if (section == navigation.startSection) return false;
+    if (_television) {
+      return !_canReturnFromMessages;
+    }
+    return _usesBottomNavigation(_navigationWidth) &&
         navigation.bottom.contains(section);
   }
 
@@ -876,7 +870,7 @@ final class _BiliAppShellState extends State<BiliAppShell>
       return true;
     }
     if (_canReturnHome) {
-      _selectSection(WorkspaceSection.home);
+      _selectSection(_navigation.startSection);
       return true;
     }
     if (_mobile && !_television && _displayTab.isPlayback) {
@@ -1540,7 +1534,7 @@ final class _BiliAppShellState extends State<BiliAppShell>
                                           _navigation.sectionFor(
                                                 tab.location,
                                               ) ==
-                                              WorkspaceSection.home
+                                              _navigation.startSection
                                       ? _tools(context)
                                       : const SizedBox.shrink(),
                                   child: WorkspacePageHeader._withHeader(
@@ -2166,16 +2160,11 @@ final class _BiliAppShellState extends State<BiliAppShell>
               : HomeChannel.recommended,
         );
       case WorkspaceSection.dynamic:
-        final preferred =
-            _lastChannels[section] ??
-            switch (widget.defaultDynamicTab) {
-              DynamicPageTab.dynamic => HomeChannel.dynamic,
-              DynamicPageTab.videoDynamic => HomeChannel.videoDynamic,
-            };
+        final preferred = _lastChannels[section];
         _selectChannel(
-          _navigation.channels(section).contains(preferred)
+          preferred != null && _navigation.channels(section).contains(preferred)
               ? preferred
-              : HomeChannel.dynamic,
+              : _navigation.defaultDynamicChannel,
         );
       case WorkspaceSection.live:
         _selectChannel(HomeChannel.live);
@@ -2919,9 +2908,7 @@ final class _BiliAppShellState extends State<BiliAppShell>
   }
 
   IconData _tabIcon(WorkspaceTab tab) => switch (tab.location.path) {
-    '/'
-        when sectionForLocation(tab.location, compact: false) ==
-            WorkspaceSection.dynamic =>
+    '/' when _navigation.sectionFor(tab.location) == WorkspaceSection.dynamic =>
       _sectionIcon(WorkspaceSection.dynamic),
     '/featured' => _sectionIcon(WorkspaceSection.featured),
     '/me' => _sectionIcon(WorkspaceSection.mine),

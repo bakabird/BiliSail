@@ -46,7 +46,7 @@ class HomeTabSettings extends StatelessWidget {
     title: const Text('标签显示与排序'),
     subtitle: Text(
       hidden.isEmpty
-          ? '全部显示'
+          ? '全部显示，可在「侧边栏」或「底栏」中隐藏首页和精选'
           : '已隐藏${hidden.map((tab) => tab.label).join('、')}',
     ),
     trailing: const Icon(Icons.chevron_right),
@@ -223,8 +223,9 @@ class _HomeTabDialogState extends State<_HomeTabDialog> {
                   child: Text(switch (_bar) {
                     HomeTabBar.home => '窄屏时「直播」在首页顶部，宽屏时在侧边栏或底栏。',
                     HomeTabBar.dynamic => '隐藏「视频动态」后，打开动态页时默认显示「动态」。',
-                    HomeTabBar.bottom when _compact => '「首页」「动态」「我的」始终显示。',
-                    _ => '隐藏「设置」入口后，仍可从「我的」打开设置。',
+                    HomeTabBar.bottom when _compact =>
+                      '隐藏「首页」后默认打开「动态」。「动态」和「我的」始终显示。',
+                    _ => '隐藏「首页」后默认打开「动态」。隐藏「设置」后仍可从「我的」打开设置。',
                   }, style: theme.textTheme.bodySmall),
                 ),
               ),

@@ -302,7 +302,15 @@ class _FeedPreview extends StatelessWidget {
       HomeTab.downloads: Icons.download_outlined,
       HomeTab.settings: Icons.settings_outlined,
     };
-    final channels = visible(HomeTabBar.home);
+    final hideHome = s.hiddenHomeTabs.contains(HomeTab.home);
+    final primary = hideHome ? HomeTab.dynamic : HomeTab.home;
+    final channels = visible(hideHome ? HomeTabBar.dynamic : HomeTabBar.home);
+    final selected = !hideHome
+        ? HomeTab.recommended
+        : s.defaultDynamicTab == DynamicPageTab.videoDynamic &&
+              channels.contains(HomeTab.videoDynamic)
+        ? HomeTab.videoDynamic
+        : HomeTab.dynamic;
     final destinations = visible(side ? HomeTabBar.sidebar : HomeTabBar.bottom);
     final navigation = [
       for (final tab in destinations)
@@ -315,7 +323,7 @@ class _FeedPreview extends StatelessWidget {
               Icon(
                 icons[tab],
                 size: 16,
-                color: tab == HomeTab.home
+                color: tab == primary
                     ? colors.primary
                     : colors.onSurfaceVariant,
               ),
@@ -323,7 +331,7 @@ class _FeedPreview extends StatelessWidget {
                 tab.label,
                 style: TextStyle(
                   fontSize: 11,
-                  color: tab == HomeTab.home
+                  color: tab == primary
                       ? colors.primary
                       : colors.onSurfaceVariant,
                 ),
@@ -379,7 +387,7 @@ class _FeedPreview extends StatelessWidget {
                                         for (final tab in channels)
                                           TextSpan(
                                             text: '${tab.label}　',
-                                            style: tab == HomeTab.recommended
+                                            style: tab == selected
                                                 ? TextStyle(
                                                     color: colors.primary,
                                                     fontSize: 13,
